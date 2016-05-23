@@ -31,6 +31,7 @@ tdb_val     = c_uint64
 tdb_item    = c_uint64
 tdb_cursor  = c_void_p
 tdb_error   = c_int
+tdb_filter  = c_void_p
 
 class tdb_event(Structure):
     _fields_ = [("timestamp", c_uint64),
@@ -79,6 +80,7 @@ api(lib.tdb_cursor_next, [tdb_cursor], POINTER(tdb_event))
 api(lib.tdb_get_trail, [tdb_cursor, c_uint64], tdb_error)
 api(lib.tdb_get_trail_length, [tdb_cursor], c_uint64)
 
+api(lib.tdb_event_filter_new, [], tdb_filter)
 
 def uuid_hex(uuid):
     if isinstance(uuid, basestring):
@@ -379,3 +381,14 @@ class TrailDB(object):
         """Return the maximum time stamp of this TrailDB."""
         return lib.tdb_max_timestamp(self._db)
 
+
+class Filter(object):
+    """a filter takes a single field (c-string) and compares it
+    to a value"""
+    def __init__(self, field, value, negated=False):
+        self.field = field
+        self.value = value
+        self.negated = negated
+        self._filter = lib.tdb_event_filter_new()
+        # check for nulls
+        assert self._filter

@@ -1,5 +1,5 @@
 .PHONY: test
 
 test:
-	python test/test.py
-	python test/test_filters.py
+	PYTHONPATH="$$PYTHONPATH:." python test/test.py
+	PYTHONPATH="$$PYTHONPATH:." python test/test_filter.py
