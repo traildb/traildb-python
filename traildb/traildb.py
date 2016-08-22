@@ -1,15 +1,26 @@
+# -*- coding: utf-8 -*-
+from __future__ import unicode_literals
+from __future__ import print_function
+from __future__ import division
+from __future__ import absolute_import
+from builtins import int
+from builtins import range
+from past.builtins import basestring
+from builtins import object
+from collections import namedtuple
+from ctypes import c_char, c_char_p, c_ubyte, c_int, c_void_p
+from ctypes import c_uint32, c_uint64
+from ctypes import Structure
+from ctypes import CDLL, POINTER, pointer
+from ctypes import string_at, addressof
+from datetime import datetime
+
 import os
 import sys
-
-from collections import namedtuple, defaultdict
-from collections import Mapping
-from ctypes import c_char, c_char_p, c_ubyte, c_int, c_void_p
-from ctypes import c_uint, c_uint8, c_uint32, c_uint64
-from ctypes import Structure
-from ctypes import CDLL, CFUNCTYPE, POINTER, pointer
-from ctypes import byref, cast, string_at, addressof
-from datetime import datetime
 import time
+import codecs
+
+CODEC = 'utf8'
 
 if os.name == "posix" and sys.platform == "darwin":
     try:
@@ -19,6 +30,7 @@ if os.name == "posix" and sys.platform == "darwin":
         lib = CDLL('/usr/local/lib/libtraildb.dylib')
 elif os.name == "posix" and "linux" in sys.platform:
     lib = CDLL('libtraildb.so')
+
 
 def api(fun, args, res=None):
     fun.argtypes = args
@@ -33,6 +45,7 @@ tdb_cursor  = c_void_p
 tdb_error   = c_int
 tdb_event_filter = c_void_p
 
+
 class tdb_event(Structure):
     _fields_ = [("timestamp", c_uint64),
                 ("num_items", c_uint64),
@@ -40,10 +53,12 @@ class tdb_event(Structure):
 
 
 api(lib.tdb_cons_init, [], tdb_cons)
-api(lib.tdb_cons_open, [tdb_cons, c_char_p, POINTER(c_char_p), c_uint64], tdb_error)
+api(lib.tdb_cons_open,
+    [tdb_cons, c_char_p, POINTER(c_char_p), c_uint64], tdb_error)
 api(lib.tdb_cons_close, [tdb_cons])
 api(lib.tdb_cons_add,
-    [tdb_cons, POINTER(c_ubyte), c_uint64, POINTER(c_char_p), POINTER(c_uint64)],
+    [tdb_cons, POINTER(c_ubyte), c_uint64,
+     POINTER(c_char_p), POINTER(c_uint64)],
     tdb_error)
 api(lib.tdb_cons_append, [tdb_cons, tdb], tdb_error)
 api(lib.tdb_cons_finalize, [tdb_cons], tdb_error)
@@ -58,11 +73,14 @@ api(lib.tdb_get_field, [tdb, c_char_p], tdb_error)
 api(lib.tdb_get_field_name, [tdb, tdb_field], c_char_p)
 
 api(lib.tdb_get_item, [tdb, tdb_field, POINTER(c_char), c_uint64], tdb_item)
-api(lib.tdb_get_value, [tdb, tdb_field, tdb_val, POINTER(c_uint64)], POINTER(c_char))
-api(lib.tdb_get_item_value, [tdb, tdb_item, POINTER(c_uint64)], POINTER(c_char))
+api(lib.tdb_get_value,
+    [tdb, tdb_field, tdb_val, POINTER(c_uint64)], POINTER(c_char))
+api(lib.tdb_get_item_value,
+    [tdb, tdb_item, POINTER(c_uint64)], POINTER(c_char))
 
 api(lib.tdb_get_uuid, [tdb, c_uint64], POINTER(c_ubyte))
-api(lib.tdb_get_trail_id, [tdb, POINTER(c_ubyte), POINTER(c_uint64)], tdb_error)
+api(lib.tdb_get_trail_id,
+    [tdb, POINTER(c_ubyte), POINTER(c_uint64)], tdb_error)
 
 api(lib.tdb_error_str, [tdb_error], c_char_p)
 
@@ -82,7 +100,8 @@ api(lib.tdb_get_trail_length, [tdb_cursor], c_uint64)
 api(lib.tdb_cursor_set_event_filter, [tdb_cursor, tdb_event_filter], tdb_error)
 
 api(lib.tdb_event_filter_new, [], tdb_event_filter)
-api(lib.tdb_event_filter_add_term, [tdb_event_filter, tdb_item, c_int], tdb_error)
+api(lib.tdb_event_filter_add_term,
+    [tdb_event_filter, tdb_item, c_int], tdb_error)
 api(lib.tdb_event_filter_new_clause, [tdb_event_filter], tdb_error)
 api(lib.tdb_event_filter_free, [tdb_event_filter])
 
@@ -90,12 +109,14 @@ api(lib.tdb_event_filter_free, [tdb_event_filter])
 def uuid_hex(uuid):
     if isinstance(uuid, basestring):
         return uuid
-    return string_at(uuid, 16).encode('hex')
+    return codecs.encode(string_at(uuid, 16), "hex")
+
 
 def uuid_raw(uuid):
     if isinstance(uuid, basestring):
-        return (c_ubyte * 16).from_buffer_copy(uuid.decode('hex'))
+        return (c_ubyte * 16).from_buffer_copy(codecs.decode(uuid, "hex"))
     return uuid
+
 
 def nullterm(strs, size):
     return '\x00'.join(strs) + (size - len(strs) + 1) * '\x00'
@@ -104,9 +125,17 @@ def nullterm(strs, size):
 # Port of tdb_item_field and tdb_item_val in tdb_types.h. Cannot use
 # them directly as they are inlined functions.
 
-def tdb_item_is32(item): return not (item & 128)
-def tdb_item_field32(item): return item & 127
-def tdb_item_val32(item): return (item >> 8) & 4294967295L # UINT32_MAX
+def tdb_item_is32(item):
+    return not (item & 128)
+
+
+def tdb_item_field32(item):
+    return item & 127
+
+
+def tdb_item_val32(item):
+    return (item >> 8) & 4294967295  # UINT32_MAX
+
 
 def tdb_item_field(item):
     """Return field-part of an item."""
@@ -115,6 +144,7 @@ def tdb_item_field(item):
     else:
         return (item & 127) | (((item >> 8) & 127) << 7)
 
+
 def tdb_item_val(item):
     """Return value-part of an item."""
     if tdb_item_is32(item):
@@ -122,9 +152,11 @@ def tdb_item_val(item):
     else:
         return item >> 16
 
+
 class TrailDBError(Exception):
     """TrailDB error condition."""
     pass
+
 
 class TrailDBConstructor(object):
     """Construct a new TrailDB."""
@@ -139,7 +171,11 @@ class TrailDBConstructor(object):
             raise TrailDBError("Path is required")
         n = len(ofields)
 
-        ofield_names = (c_char_p * n)(*[name for name in ofields])
+        if isinstance(path, str):
+            path = path.encode(CODEC)
+
+        ofield_names = (c_char_p * n)(*[name.encode(CODEC)
+                                        for name in ofields])
 
         self._cons = lib.tdb_cons_init()
         if lib.tdb_cons_open(self._cons, path, ofield_names, n) != 0:
@@ -162,6 +198,8 @@ class TrailDBConstructor(object):
         if isinstance(tstamp, datetime):
             tstamp = int(time.mktime(tstamp.timetuple()))
         n = len(self.ofields)
+        values = [v.encode(CODEC) if not isinstance(v, bytes)
+                  else v for v in values]
         value_array = (c_char_p * n)(*values)
         value_lengths = (c_uint64 * n)(*[len(v) for v in values])
         f = lib.tdb_cons_add(self._cons, uuid_raw(uuid), tstamp, value_array,
@@ -178,9 +216,9 @@ class TrailDBConstructor(object):
         if f < 0:
             raise TrailDBError("Wrong number of fields: %d" % db.num_fields)
         if f > 0:
-            raise TrailDBError("Too many values: %s" % values[f])
+            raise TrailDBError("Too many values: %s" % db.num_fields)
 
-    def finalize(self):
+    def finalize(self, unicode=True):
         """Finalize this TrailDB. You cannot add new events in this TrailDB
         after calling this function.
 
@@ -189,7 +227,7 @@ class TrailDBConstructor(object):
         r = lib.tdb_cons_finalize(self._cons)
         if r:
             raise TrailDBError("Could not finalize (%d)" % r)
-        return TrailDB(self.path)
+        return TrailDB(self.path, unicode)
 
 
 class TrailDBCursor(object):
@@ -224,14 +262,14 @@ class TrailDBCursor(object):
     def __iter__(self):
         return self
 
-    def next(self):
+    def __next__(self):
         """Return the next event in the trail."""
         event = lib.tdb_cursor_next(self.cursor)
         if not event:
             raise StopIteration()
 
         address = addressof(event.contents.items)
-        items = (tdb_item*event.contents.num_items).from_address(address)
+        items = (tdb_item * event.contents.num_items).from_address(address)
 
         timestamp = event.contents.timestamp
         if self.parsetime:
@@ -239,9 +277,11 @@ class TrailDBCursor(object):
         if self.only_timestamp:
             return timestamp
         elif self.valuefun:
-            return self.cls(timestamp, *(self.valuefun(item) for item in items))
+            return self.cls(timestamp,
+                            *(self.valuefun(item) for item in items))
         else:
             return self.cls(timestamp, *items)
+
 
 class TrailDB(object):
     """Query a TrailDB.
@@ -253,19 +293,25 @@ class TrailDB(object):
     TrailDB.num_fields -- number of fields
     """
 
-    def __init__(self, path):
+    def __init__(self, path, unicode=True):
         """Open a TrailDB at path."""
+        if isinstance(path, str):
+            path = path.encode(CODEC)
+
         self._db = db = lib.tdb_init()
         res = lib.tdb_open(self._db, path)
         if res != 0:
-            raise TrailDBError("Could not open %s, error code %d" % (path, res))
+            raise TrailDBError("Could not open %s, error code %d" %
+                               (path, res))
 
         self.num_trails = lib.tdb_num_trails(db)
         self.num_events = lib.tdb_num_events(db)
         self.num_fields = lib.tdb_num_fields(db)
-        self.fields = [lib.tdb_get_field_name(db, i) for i in xrange(self.num_fields)]
+        self.fields = [lib.tdb_get_field_name(db, i).decode(CODEC)
+                       for i in range(self.num_fields)]
         self._event_cls = namedtuple('event', self.fields, rename=True)
         self._uint64_ptr = pointer(c_uint64())
+        self.unicode = unicode
 
     def __del__(self):
         if hasattr(self, '_db'):
@@ -293,7 +339,7 @@ class TrailDB(object):
         """Iterate over all trails in this TrailDB.
 
         Keyword arguments are passed to trail()."""
-        for i in xrange(len(self)):
+        for i in range(len(self)):
             yield self.get_uuid(i), self.trail(i, **kwds)
 
     def trail(self,
@@ -305,7 +351,7 @@ class TrailDB(object):
         """Return a cursor over a single trail.
 
         trail_id -- Trail ID.
-        parsetime=False -- Return datetime objects instead of integer timestamps.
+        parsetime=False -- Return datetime objects instead of int timestamps.
         rawitems=False -- Return integer items instead of string values.
         only_timestamp=False -- Return only timestamps, not event objects.
         event_filter=None -- Apply an event filter to this cursor.
@@ -336,9 +382,10 @@ class TrailDB(object):
         return fieldish
 
     def lexicon(self, fieldish):
-        """Return an iterator over values of the given field ID or field name."""
+        """Return an iterator over values of the given field ID or field name"""
         field = self.field(fieldish)
-        return (self.get_value(field, i) for i in xrange(1, self.lexicon_size(field)))
+        return (self.get_value(field, i)
+                for i in range(1, self.lexicon_size(field)))
 
     def lexicon_size(self, fieldish):
         """Return the number of distinct values in the given
@@ -353,7 +400,10 @@ class TrailDB(object):
         """Return the item corresponding to a field ID or
         a field name and a string value."""
         field = self.field(fieldish)
-        item = lib.tdb_get_item(self._db, field, value, len(value))
+        item = lib.tdb_get_item(self._db,
+                                field,
+                                value.encode(CODEC),
+                                len(value))
         if not item:
             raise TrailDBError("No such value: '%s'" % value)
         return item
@@ -362,7 +412,12 @@ class TrailDB(object):
         """Return the string value corresponding to an item."""
         value = lib.tdb_get_item_value(self._db, item, self._uint64_ptr)
         if value is None:
-            raise TrailDBError("Error reading value, error: %s" % lib.tdb_error(self._db))
+            raise TrailDBError("Error reading value, error: %s" %
+                               lib.tdb_error(self._db))
+
+        if self.unicode:
+            return value[0:self._uint64_ptr.contents.value].decode(CODEC)
+
         return value[0:self._uint64_ptr.contents.value]
 
     def get_value(self, fieldish, val):
@@ -371,7 +426,12 @@ class TrailDB(object):
         field = self.field(fieldish)
         value = lib.tdb_get_value(self._db, field, val, self._uint64_ptr)
         if value is None:
-            raise TrailDBError("Error reading value, error: %s" % lib.tdb_error(self._db))
+            raise TrailDBError("Error reading value, error: %s" %
+                               lib.tdb_error(self._db))
+
+        if self.unicode:
+            return value[0:self._uint64_ptr.contents.value].decode(CODEC)
+
         return value[0:self._uint64_ptr.contents.value]
 
     def get_uuid(self, trail_id, raw=False):
@@ -413,6 +473,7 @@ class TrailDB(object):
     def create_filter(self, event_filter):
         return TrailDBEventFilter(self, event_filter)
 
+
 class TrailDBEventFilter(object):
     def __init__(self, db, query):
         self.flt = lib.tdb_event_filter_new()
@@ -431,7 +492,7 @@ class TrailDBEventFilter(object):
                     field, value = term
                 try:
                     item = db.get_item(field, value)
-                except TrailDBError, ValueError:
+                except TrailDBError as ValueError:
                     item = 0
                 err = lib.tdb_event_filter_add_term(self.flt,
                                                     item,

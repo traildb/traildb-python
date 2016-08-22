@@ -1,11 +1,16 @@
+from __future__ import unicode_literals
+from __future__ import print_function
+from __future__ import division
+from __future__ import absolute_import
+from builtins import next
+from builtins import int
 import os
-import shutil
-import subprocess
 import unittest
 import datetime
 
 from traildb import TrailDB, TrailDBConstructor, tdb_item_field, tdb_item_val
-from traildb import TrailDBError, TrailDBCursor, TrailDBEventFilter
+from traildb import TrailDBError, TrailDBCursor
+
 
 class TestAPI(unittest.TestCase):
     def setUp(self):
@@ -26,7 +31,7 @@ class TestAPI(unittest.TestCase):
         trail = db.trail(0)
         self.assertIsInstance(trail, TrailDBCursor)
 
-        events = list(trail) # Force evaluation of generator
+        events = list(trail)  # Force evaluation of generator
         self.assertEqual(3, len(events))
         for event in events:
             self.assertTrue(hasattr(event, 'time'))
@@ -39,7 +44,7 @@ class TestAPI(unittest.TestCase):
         n = 0
         for uuid, trail in db.trails():
             n += 1
-            self.assertEqual(self.uuid, uuid)
+            self.assertEqual(self.uuid.encode('utf8'), uuid)
             self.assertIsInstance(trail, TrailDBCursor)
             self.assertEqual(3, len(list(trail)))
 
@@ -53,7 +58,7 @@ class TestAPI(unittest.TestCase):
         db2 = TrailDB('testtrail')
 
         with self.assertRaises(TrailDBError):
-           TrailDB('foo.tdb')
+            TrailDB('foo.tdb')
 
     def test_fields(self):
         db = TrailDB('testtrail')
@@ -62,9 +67,8 @@ class TestAPI(unittest.TestCase):
     def test_uuids(self):
         db = TrailDB('testtrail')
         self.assertEqual(0, db.get_trail_id(self.uuid))
-        self.assertEqual(self.uuid, db.get_uuid(0))
+        self.assertEqual(self.uuid.encode('utf8'), db.get_uuid(0))
         self.assertTrue(self.uuid in db)
-
 
     def test_lexicons(self):
         db = TrailDB('testtrail')
@@ -77,8 +81,7 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(['1', '2', '3'], list(db.lexicon(2)))
 
         with self.assertRaises(TrailDBError):
-            db.lexicon(3) # Out of bounds
-
+            db.lexicon(3)  # Out of bounds
 
     def test_metadata(self):
         db = TrailDB('testtrail.tdb')
@@ -86,7 +89,8 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(3, db.max_timestamp())
         self.assertEqual((1, 3), db.time_range())
 
-        self.assertEqual((1, 3), db.time_range(parsetime = False))
+        self.assertEqual((1, 3), db.time_range(parsetime=False))
+
 
 class TestFilter(unittest.TestCase):
 
@@ -106,7 +110,8 @@ class TestFilter(unittest.TestCase):
     def test_simple_disjunction(self):
         tdb = TrailDB('testtrail')
         # test shorthand notation (not a list of lists)
-        events = list(tdb.trail(0, event_filter=[('field1', 'a'), ('field2', '4')]))
+        events = list(
+            tdb.trail(0, event_filter=[('field1', 'a'), ('field2', '4')]))
         self.assertEqual(len(events), 2)
         self.assertEqual((events[0].field1, events[0].field2), ('a', '1'))
         self.assertEqual((events[1].field1, events[1].field2), ('d', '4'))
@@ -115,12 +120,14 @@ class TestFilter(unittest.TestCase):
         tdb = TrailDB('testtrail')
         events = list(tdb.trail(0, event_filter=[('field3', 'x', True)]))
         self.assertEqual(len(events), 1)
-        self.assertEqual((events[0].field1, events[0].field2, events[0].field3), ('c', '3', 'y'))
+        self.assertEqual((events[0].field1, events[0].field2,
+                          events[0].field3), ('c', '3', 'y'))
 
     def test_conjunction(self):
         tdb = TrailDB('testtrail')
-        events = list(tdb.trail(0, event_filter=[[('field1', 'e'), ('field1', 'c')],
-                                                 [('field3', 'y', True)]]))
+        events = list(
+            tdb.trail(0, event_filter=[[('field1', 'e'), ('field1', 'c')],
+                                       [('field3', 'y', True)]]))
         self.assertEqual(len(events), 1)
         self.assertEqual((events[0].field1, events[0].field2), ('e', '5'))
 
@@ -177,19 +184,18 @@ class TestCons(unittest.TestCase):
         [cons.add(uuid, time, fields) for time, fields in events]
         tdb = cons.finalize()
 
-        timestamps = [e.time for e in tdb.trail(0, parsetime = True)]
+        timestamps = [e.time for e in tdb.trail(0, parsetime=True)]
 
         self.assertIsInstance(timestamps[0], datetime.datetime)
         self.assertEqual([time for time, _ in events], timestamps)
-        self.assertEquals(tdb.time_range(True),
-                          (events[0][0], events[-1][0]))
+        self.assertEqual(tdb.time_range(True), (events[0][0], events[-1][0]))
 
     def test_binarydata(self):
-        binary = '\x00\x01\x02\x00\xff\x00\xff'
+        binary = b'\x00\x01\x02\x00\xff\x00\xff'
         uuid = '12345678123456781234567812345678'
         cons = TrailDBConstructor('testtrail', ['field1'])
         cons.add(uuid, 123, [binary])
-        tdb = cons.finalize()
+        tdb = cons.finalize(unicode=False)
         self.assertEqual(list(tdb[0])[0].field1, binary)
 
     def test_cons(self):
@@ -200,14 +206,14 @@ class TestCons(unittest.TestCase):
         tdb = cons.finalize()
 
         self.assertEqual(0, tdb.get_trail_id(uuid))
-        self.assertEqual(uuid, tdb.get_uuid(0))
+        self.assertEqual(uuid.encode('utf8'), tdb.get_uuid(0))
         self.assertEqual(1, tdb.num_trails)
         self.assertEqual(2, tdb.num_events)
         self.assertEqual(3, tdb.num_fields)
 
         crumbs = list(tdb.trails())
         self.assertEqual(1, len(crumbs))
-        self.assertEqual(uuid, crumbs[0][0])
+        self.assertEqual(uuid.encode('utf8'), crumbs[0][0])
         self.assertTrue(tdb[uuid])
         self.assertTrue(uuid in tdb)
         self.assertFalse('00000000000000000000000000000000' in tdb)
@@ -218,7 +224,7 @@ class TestCons(unittest.TestCase):
 
         self.assertEqual(123, trail[0].time)
         self.assertEqual('a', trail[0].field1)
-        self.assertEqual('', trail[0].field2) # TODO: Should this be None?
+        self.assertEqual('', trail[0].field2)  # TODO: Should this be None?
 
         self.assertEqual(124, trail[1].time)
         self.assertEqual('b', trail[1].field1)
@@ -232,26 +238,26 @@ class TestCons(unittest.TestCase):
         tdb = cons.finalize()
 
         cursor = tdb.trail(0, rawitems=True)
-        event = cursor.next()
+        event = next(cursor)
         self.assertEqual(tdb.get_item_value(event.field1), 'a')
         self.assertEqual(tdb.get_item_value(event.field2), 'x' * 2048)
         self.assertEqual(tdb.get_item('field1', 'a'), event.field1)
         self.assertEqual(tdb.get_item('field2', 'x' * 2048), event.field2)
-        event = cursor.next()
+        event = next(cursor)
         self.assertEqual(tdb.get_item_value(event.field1), 'b')
         self.assertEqual(tdb.get_item_value(event.field2), 'y' * 2048)
         self.assertEqual(tdb.get_item('field1', 'b'), event.field1)
         self.assertEqual(tdb.get_item('field2', 'y' * 2048), event.field2)
 
         cursor = tdb.trail(0, rawitems=True)
-        event = cursor.next()
+        event = next(cursor)
         field = tdb_item_field(event.field1)
         val = tdb_item_val(event.field1)
         self.assertEqual(tdb.get_value(field, val), 'a')
         field = tdb_item_field(event.field2)
         val = tdb_item_val(event.field2)
         self.assertEqual(tdb.get_value(field, val), 'x' * 2048)
-        event = cursor.next()
+        event = next(cursor)
         field = tdb_item_field(event.field1)
         val = tdb_item_val(event.field1)
         self.assertEqual(tdb.get_value(field, val), 'b')
@@ -274,7 +280,8 @@ class TestCons(unittest.TestCase):
         uuid, trail = list(tdb.trails())[0]
         trail = list(trail)
         self.assertEqual([123, 124], [e.time for e in trail])
-        self.assertEqual(['foobarbaz', 'barquuxmoo'], [e.field1 for e in trail])
+        self.assertEqual(['foobarbaz', 'barquuxmoo'],
+                         [e.field1 for e in trail])
 
     def tearDown(self):
         try:
