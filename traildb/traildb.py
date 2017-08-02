@@ -300,12 +300,25 @@ class TrailDB(object):
         """Return the number of trails."""
         return self.num_trails
 
-    def trails(self, **kwds):
-        """Iterate over all trails in this TrailDB.
+    def trails(self, selected_uuids=None, **kwds):
+        """
+        Iterate over all trails in this TrailDB.
 
-        Keyword arguments are passed to trail()."""
-        for i in xrange(len(self)):
-            yield self.get_uuid(i), self.trail(i, **kwds)
+        The selected_uuids keyword argument can be used to select a subset
+        of trails to iterate over. Missing uuids are skipped over.
+
+        All other keyword arguments are passed to trail().
+        """
+        if selected_uuids is not None:
+            for uuid in selected_uuids:
+                try:
+                    i = self.get_trail_id(uuid)
+                except IndexError:
+                    continue
+                yield uuid, self.trail(i, **kwds)
+        else:
+            for i in xrange(len(self)):
+                yield self.get_uuid(i), self.trail(i, **kwds)
 
     def trail(self,
               trail_id,

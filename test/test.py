@@ -33,6 +33,30 @@ class TestAPI(unittest.TestCase):
             self.assertTrue(hasattr(event, 'field1'))
             self.assertTrue(hasattr(event, 'field2'))
 
+    def test_trails_selected_uuids(self):
+        uuids = ["02345678123456781234567812345678",
+                 "12345678123456781234567812345678",
+                 "22345678123456781234567812345678",
+                 "32345678123456781234567812345678",
+                 "42345678123456781234567812345678"]
+        cons = TrailDBConstructor('whitelist_testtrail', ['field1', 'field2'])
+        for uuid in uuids:
+            cons.add(uuid, 1, ['a', '1'])
+            cons.add(uuid, 2, ['b', '2'])
+            cons.add(uuid, 3, ['c', '3'])
+        cons.finalize()
+        
+        tdb = TrailDB('whitelist_testtrail')
+        whitelist = [uuids[0],
+                     uuids[3],
+                     uuids[4]]
+        
+        expected_length = 3
+        for trail_uuid, trail_events in tdb.trails(selected_uuids=whitelist):
+            trail_events = list(trail_events)
+            self.assertEqual(len(trail_events),
+                             expected_length)
+
     def test_crumbs(self):
         db = TrailDB('testtrail.tdb')
 
@@ -108,7 +132,8 @@ class TestAPI(unittest.TestCase):
         tdb.apply_whitelist(whitelist)
         found_trails = list(tdb.trails(parsetime=False))
 
-        for i, (trail_uuid, trail_events) in enumerate(found_trails):
+        self.assertEqual(len(found_trails), len(uuids))
+        for trail_uuid, trail_events in found_trails:
             if trail_uuid in whitelist:
                 expected_length = 3
             else:
@@ -137,7 +162,7 @@ class TestAPI(unittest.TestCase):
         tdb.apply_blacklist(blacklist)
         found_trails = list(tdb.trails(parsetime=False))
 
-        for i, (trail_uuid, trail_events) in enumerate(found_trails):
+        for trail_uuid, trail_events in found_trails:
             if trail_uuid in blacklist:
                 expected_length = 0
             else:
